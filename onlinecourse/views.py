@@ -111,9 +111,12 @@ def enroll(request, course_id):
          # Add each selected choice object to the submission object
          # Redirect to show_exam_result with the submission id
 def submit(request, course_id):
+    # Only a logged-in learner enrolled in this course can submit the exam
+    if not request.user.is_authenticated:
+        return redirect('onlinecourse:login')
     course = get_object_or_404(Course, pk=course_id)
     user = request.user
-    enrollment = Enrollment.objects.get(user=user, course=course)
+    enrollment = get_object_or_404(Enrollment, user=user, course=course)
     submission = Submission.objects.create(enrollment=enrollment)
     choices = extract_answers(request)
     submission.choices.set(choices)
@@ -139,9 +142,13 @@ def extract_answers(request):
         # For each selected choice, check if it is a correct answer or not
         # Calculate the total score
 def show_exam_result(request, course_id, submission_id):
+    # Learners may only see their own submissions for this course
+    if not request.user.is_authenticated:
+        return redirect('onlinecourse:login')
     context = {}
     course = get_object_or_404(Course, pk=course_id)
-    submission = Submission.objects.get(id=submission_id)
+    submission = get_object_or_404(Submission, pk=submission_id,
+                                   enrollment__user=request.user, enrollment__course=course)
     choices = submission.choices.all()
 
     total_score = 0
